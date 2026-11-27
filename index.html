@@ -155,7 +155,7 @@
   <div id="toast" class="toast"></div>
 
   <script>
-    const API_URL = 'https://script.google.com/macros/s/AKfycbyuxD-VUDEj9KJciKUm8i67hD4wi0RLqa-Ivtqah1Xh9U2vYcpXMnFzsi8ccUHZGFwj/exec';
+    const API_URL = 'https://script.google.com/macros/s/AKfycbyM6Ky3pXIVYSKJbvKRgGhMxRrm5atGaQEZuUSwBc2_d8m7QEYVa2NT_0vE2P2wdwc2/exec';
     const PAGE_SIZE = 100;
 
     let allBooks = [];
@@ -182,7 +182,7 @@
 
     function escapeHtml(str) {
       return String(str).replace(/[&<>"']/g, c => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        '&': '&', '<': '<', '>': '>', '"': '"', "'": '''
       }[c]));
     }
 
