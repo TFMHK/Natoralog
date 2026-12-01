@@ -141,8 +141,10 @@
     <form id="bookForm" class="form-grid">
       <input name="title" placeholder="שם הספר *" required />
       <input name="author" placeholder="שם מחבר/עורך" />
-      <input name="category" list="categoriesList" placeholder="קטגוריה" />
-      <datalist id="categoriesList"></datalist>
+      <select name="categorySelect" id="bookCategorySelect">
+        <option value="">ללא קטגוריה</option>
+      </select>
+      <input name="categoryCustom" id="bookCategoryCustom" placeholder="שם הקטגוריה החדשה" style="display:none;" />
       <input name="shelf" placeholder="מדף (למשל 28א)" />
       <input name="subject" placeholder="שם המדף" />
       <input name="notes" placeholder="הערות" />
@@ -167,6 +169,7 @@
     const PAGE_SIZE = 100;
 
     let allBooks = [];
+    let allCategories = [];
     let filteredBooks = [];
     let renderedCount = 0;
     let editingBook = null; // null = מצב הוספה, אובייקט = מצב עריכה
@@ -178,7 +181,8 @@
       tbody: document.getElementById('booksBody'),
       meta: document.getElementById('statusMeta'),
       loadMore: document.getElementById('loadMoreBtn'),
-      catList: document.getElementById('categoriesList'),
+      catSelect: document.getElementById('bookCategorySelect'),
+      catCustom: document.getElementById('bookCategoryCustom'),
       toast: document.getElementById('toast'),
       dialog: document.getElementById('bookDialog'),
       dialogTitle: document.getElementById('dialogTitle'),
@@ -211,7 +215,8 @@
         if (!data.ok) throw new Error(data.error || 'שגיאת טעינה');
 
         allBooks = data.books;
-        populateCategories(data.categories);
+        allCategories = data.categories;
+        populateCategories(allCategories);
         applyFilters();
       } catch (err) {
         els.meta.textContent = 'שגיאה בטעינת הנתונים: ' + err.message;
@@ -220,11 +225,21 @@
 
     function populateCategories(categories) {
       const current = els.category.value;
-      els.category.innerHTML = '<option value="">כל הקטגוריות</option>' +
-        categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      const optionsHtml = categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      els.category.innerHTML = '<option value="">כל הקטגוריות</option>' + optionsHtml;
       els.category.value = current;
 
-      els.catList.innerHTML = categories.map(c => `<option value="${escapeHtml(c)}"></option>`).join('');
+      els.catSelect.innerHTML = '<option value="">ללא קטגוריה</option>' +
+        optionsHtml +
+        '<option value="__other__">+ קטגוריה חדשה...</option>';
+    }
+
+    function ensureCategoryInList(cat) {
+      if (cat && !allCategories.includes(cat)) {
+        allCategories.push(cat);
+        allCategories.sort();
+        populateCategories(allCategories);
+      }
     }
 
     function applyFilters() {
@@ -283,6 +298,9 @@
       els.submitBtn.textContent = 'שמור ספר';
       els.deleteBtn.style.display = 'none';
       els.form.reset();
+      els.catSelect.value = '';
+      els.catCustom.style.display = 'none';
+      els.catCustom.required = false;
       els.form.inStock.checked = true;
       els.dialog.showModal();
     }
@@ -298,11 +316,23 @@
 
       els.form.title.value = book.title;
       els.form.author.value = book.author;
-      els.form.category.value = book.category;
       els.form.shelf.value = book.shelf;
       els.form.subject.value = book.subject;
       els.form.notes.value = book.notes;
       els.form.inStock.checked = book.inStock;
+
+      const hasOption = Array.from(els.catSelect.options).some(o => o.value === book.category);
+      if (!book.category || hasOption) {
+        els.catSelect.value = book.category;
+        els.catCustom.style.display = 'none';
+        els.catCustom.required = false;
+        els.catCustom.value = '';
+      } else {
+        els.catSelect.value = '__other__';
+        els.catCustom.style.display = 'block';
+        els.catCustom.required = true;
+        els.catCustom.value = book.category;
+      }
 
       els.dialog.showModal();
     }
@@ -344,7 +374,7 @@
       const fields = {
         title: els.form.title.value.trim(),
         author: els.form.author.value.trim(),
-        category: els.form.category.value.trim(),
+        category: els.catSelect.value === '__other__' ? els.catCustom.value.trim() : els.catSelect.value,
         shelf: els.form.shelf.value.trim(),
         subject: els.form.subject.value.trim(),
         notes: els.form.notes.value.trim(),
@@ -367,6 +397,7 @@
           if (!data.ok) throw new Error(data.error);
 
           Object.assign(editingBook, fields);
+          ensureCategoryInList(fields.category);
           els.dialog.close();
           applyFilters();
           showToast('פרטי הספר עודכנו');
@@ -380,6 +411,7 @@
           if (!data.ok) throw new Error(data.error);
 
           allBooks.unshift({ ...fields, row: data.row });
+          ensureCategoryInList(fields.category);
           els.form.reset();
           els.dialog.close();
           applyFilters();
@@ -424,6 +456,13 @@
         els.deleteBtn.disabled = false;
       }
     }
+
+    els.catSelect.addEventListener('change', () => {
+      const isOther = els.catSelect.value === '__other__';
+      els.catCustom.style.display = isOther ? 'block' : 'none';
+      els.catCustom.required = isOther;
+      if (isOther) els.catCustom.focus();
+    });
 
     let debounceTimer;
     els.search.addEventListener('input', () => {
