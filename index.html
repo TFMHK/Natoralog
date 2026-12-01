@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>קטלוג ספרייה</title>
   <style>
-    :root { --bg: #f6f7f9; --card: #fff; --border: #e2e6ea; --primary: #2563eb; }
+    :root { --bg: #f6f7f9; --card: #fff; --border: #e2e6ea; --primary: #2563eb; --danger: #dc2626; }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: var(--bg); color: #1f2937; padding: 16px; }
     .container { max-width: 1100px; margin: 0 auto; }
@@ -16,6 +16,7 @@
     button { cursor: pointer; background: var(--primary); color: #fff; border: none; font-weight: 600; }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
     button.secondary { background: #e5e7eb; color: #111; }
+    button.danger { background: #fee2e2; color: #991b1b; }
     .meta { font-size: 0.9rem; color: #4b5563; margin-bottom: 10px; }
 
     /* תצוגת טבלה (דסקטופ) */
@@ -26,6 +27,8 @@
     .status-btn { padding: 6px 12px; border-radius: 999px; font-size: 0.85rem; min-width: 96px; min-height: 34px; }
     .status-btn.in { background: #dcfce7; color: #166534; }
     .status-btn.out { background: #fee2e2; color: #991b1b; }
+    .icon-btn { background: #f3f4f6; color: #374151; padding: 6px 10px; border-radius: 8px; font-size: 0.9rem; min-height: 34px; }
+    .actions-cell { display: flex; gap: 6px; align-items: center; }
     .load-more { display: block; margin: 16px auto; }
 
     /* תצוגת כרטיסים (מובייל) */
@@ -50,7 +53,7 @@
       tbody td { display: block; padding: 0; border: none; }
       tbody td:empty { display: none; }
 
-      .cell-title { flex: 1 1 calc(100% - 112px); order: 1; font-size: 1.05rem; line-height: 1.3; }
+      .cell-title { flex: 1 1 calc(100% - 150px); order: 1; font-size: 1.05rem; line-height: 1.3; }
       .cell-status { flex: 0 0 auto; order: 2; }
       .cell-author { flex: 1 0 100%; order: 3; color: #4b5563; font-size: 0.92rem; }
       .cell-pill {
@@ -85,7 +88,8 @@
     dialog { border: none; border-radius: 12px; padding: 20px; width: min(480px, 94vw); box-shadow: 0 20px 40px rgba(0,0,0,.2); }
     dialog::backdrop { background: rgba(0,0,0,.45); }
     .form-grid { display: grid; gap: 10px; margin-top: 12px; }
-    .form-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; }
+    .form-actions { display: flex; gap: 10px; justify-content: space-between; align-items: center; margin-top: 14px; }
+    .form-actions-right { display: flex; gap: 8px; margin-right: auto; }
     .toast { position: fixed; bottom: 20px; left: 20px; background: #111827; color: #fff; padding: 10px 16px; border-radius: 8px; display: none; z-index: 100; }
   </style>
 </head>
@@ -95,12 +99,12 @@
       <h1>קטלוג ספרייה</h1>
       <div style="display:flex; gap:8px;">
         <button class="secondary" onclick="loadBooks()">רענן</button>
-        <button onclick="document.getElementById('addDialog').showModal()">+ הוסף ספר</button>
+        <button onclick="openAddDialog()">+ הוסף ספר</button>
       </div>
     </header>
 
     <div class="controls">
-      <input id="searchInput" type="search" placeholder="חיפוש לפי שם ספר, מחבר, מדף, נושא..." />
+      <input id="searchInput" type="search" placeholder="חיפוש לפי שם ספר, מחבר, מדף, שם המדף..." />
       <select id="categoryFilter"><option value="">כל הקטגוריות</option></select>
       <select id="statusFilter">
         <option value="">כל הסטטוסים</option>
@@ -120,7 +124,7 @@
             <th>מחבר/עורך</th>
             <th>מדף</th>
             <th>קטגוריה</th>
-            <th>נושא</th>
+            <th>שם המדף</th>
             <th>הערות</th>
           </tr>
         </thead>
@@ -131,23 +135,27 @@
     <button id="loadMoreBtn" class="secondary load-more" style="display:none;" onclick="renderMore()">טען עוד ספרים</button>
   </div>
 
-  <dialog id="addDialog">
-    <h2 style="margin:0;">הוספת ספר חדש</h2>
-    <form id="addForm" class="form-grid">
+  <!-- חלון הוספה / עריכה משותף -->
+  <dialog id="bookDialog">
+    <h2 id="dialogTitle" style="margin:0;">הוספת ספר חדש</h2>
+    <form id="bookForm" class="form-grid">
       <input name="title" placeholder="שם הספר *" required />
       <input name="author" placeholder="שם מחבר/עורך" />
       <input name="category" list="categoriesList" placeholder="קטגוריה" />
       <datalist id="categoriesList"></datalist>
       <input name="shelf" placeholder="מדף (למשל 28א)" />
-      <input name="subject" placeholder="נושא" />
+      <input name="subject" placeholder="שם המדף" />
       <input name="notes" placeholder="הערות" />
       <label style="display:flex; align-items:center; gap:8px;">
         <input type="checkbox" name="inStock" checked />
         קיים על המדף
       </label>
       <div class="form-actions">
-        <button type="button" class="secondary" onclick="document.getElementById('addDialog').close()">ביטול</button>
-        <button type="submit" id="submitAddBtn">שמור ספר</button>
+        <button type="button" id="deleteBookBtn" class="danger" style="display:none;" onclick="deleteCurrentBook()">מחק ספר</button>
+        <div class="form-actions-right">
+          <button type="button" class="secondary" onclick="document.getElementById('bookDialog').close()">ביטול</button>
+          <button type="submit" id="submitBookBtn">שמור ספר</button>
+        </div>
       </div>
     </form>
   </dialog>
@@ -161,6 +169,7 @@
     let allBooks = [];
     let filteredBooks = [];
     let renderedCount = 0;
+    let editingBook = null; // null = מצב הוספה, אובייקט = מצב עריכה
 
     const els = {
       search: document.getElementById('searchInput'),
@@ -170,7 +179,12 @@
       meta: document.getElementById('statusMeta'),
       loadMore: document.getElementById('loadMoreBtn'),
       catList: document.getElementById('categoriesList'),
-      toast: document.getElementById('toast')
+      toast: document.getElementById('toast'),
+      dialog: document.getElementById('bookDialog'),
+      dialogTitle: document.getElementById('dialogTitle'),
+      form: document.getElementById('bookForm'),
+      deleteBtn: document.getElementById('deleteBookBtn'),
+      submitBtn: document.getElementById('submitBookBtn')
     };
 
     function showToast(msg) {
@@ -239,16 +253,19 @@
       const html = slice.map(b => `
         <tr>
           <td class="cell-status">
-            <button class="status-btn ${b.inStock ? 'in' : 'out'}"
-                    onclick="toggleStock(${b.row}, this)">
-              ${b.inStock ? '✓ נמצא' : '✗ לא נמצא'}
-            </button>
+            <div class="actions-cell">
+              <button class="status-btn ${b.inStock ? 'in' : 'out'}"
+                      onclick="toggleStock(${b.row}, this)">
+                ${b.inStock ? '✓ נמצא' : '✗ לא נמצא'}
+              </button>
+              <button class="icon-btn" title="עריכת ספר" onclick="openEditDialog(${b.row})">✏️</button>
+            </div>
           </td>
           <td class="cell-title"><strong>${escapeHtml(b.title)}</strong></td>
           <td class="cell-author">${escapeHtml(b.author)}</td>
           <td class="cell-pill" data-label="מדף">${escapeHtml(b.shelf)}</td>
           <td class="cell-pill" data-label="קטגוריה">${escapeHtml(b.category)}</td>
-          <td class="cell-pill" data-label="נושא">${escapeHtml(b.subject)}</td>
+          <td class="cell-pill" data-label="שם המדף">${escapeHtml(b.subject)}</td>
           <td class="cell-notes">${escapeHtml(b.notes)}</td>
         </tr>
       `).join('');
@@ -258,6 +275,36 @@
 
       els.meta.textContent = `מציג ${renderedCount} מתוך ${filteredBooks.length} ספרים (סה"כ בקטלוג: ${allBooks.length})`;
       els.loadMore.style.display = renderedCount < filteredBooks.length ? 'block' : 'none';
+    }
+
+    function openAddDialog() {
+      editingBook = null;
+      els.dialogTitle.textContent = 'הוספת ספר חדש';
+      els.submitBtn.textContent = 'שמור ספר';
+      els.deleteBtn.style.display = 'none';
+      els.form.reset();
+      els.form.inStock.checked = true;
+      els.dialog.showModal();
+    }
+
+    function openEditDialog(row) {
+      const book = allBooks.find(b => b.row === row);
+      if (!book) return;
+
+      editingBook = book;
+      els.dialogTitle.textContent = 'עריכת פרטי ספר';
+      els.submitBtn.textContent = 'שמור שינויים';
+      els.deleteBtn.style.display = 'inline-block';
+
+      els.form.title.value = book.title;
+      els.form.author.value = book.author;
+      els.form.category.value = book.category;
+      els.form.shelf.value = book.shelf;
+      els.form.subject.value = book.subject;
+      els.form.notes.value = book.notes;
+      els.form.inStock.checked = book.inStock;
+
+      els.dialog.showModal();
     }
 
     async function toggleStock(row, btn) {
@@ -289,43 +336,94 @@
       }
     }
 
-    document.getElementById('addForm').addEventListener('submit', async (e) => {
+    els.form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const form = e.target;
-      const submitBtn = document.getElementById('submitAddBtn');
-      submitBtn.disabled = true;
+      els.submitBtn.disabled = true;
+      els.deleteBtn.disabled = true;
 
-      const payload = {
-        action: 'add',
-        title: form.title.value.trim(),
-        author: form.author.value.trim(),
-        category: form.category.value.trim(),
-        shelf: form.shelf.value.trim(),
-        subject: form.subject.value.trim(),
-        notes: form.notes.value.trim(),
-        inStock: form.inStock.checked
+      const fields = {
+        title: els.form.title.value.trim(),
+        author: els.form.author.value.trim(),
+        category: els.form.category.value.trim(),
+        shelf: els.form.shelf.value.trim(),
+        subject: els.form.subject.value.trim(),
+        notes: els.form.notes.value.trim(),
+        inStock: els.form.inStock.checked
       };
 
       try {
+        if (editingBook) {
+          const res = await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'edit',
+              row: editingBook.row,
+              originalTitle: editingBook.title,
+              ...fields
+            })
+          });
+          const data = await res.json();
+          if (!data.ok) throw new Error(data.error);
+
+          Object.assign(editingBook, fields);
+          els.dialog.close();
+          applyFilters();
+          showToast('פרטי הספר עודכנו');
+        } else {
+          const res = await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'add', ...fields })
+          });
+          const data = await res.json();
+          if (!data.ok) throw new Error(data.error);
+
+          allBooks.unshift({ ...fields, row: data.row });
+          els.form.reset();
+          els.dialog.close();
+          applyFilters();
+          showToast('הספר נוסף בהצלחה');
+        }
+      } catch (err) {
+        showToast('שגיאה בשמירה: ' + err.message);
+      } finally {
+        els.submitBtn.disabled = false;
+        els.deleteBtn.disabled = false;
+      }
+    });
+
+    async function deleteCurrentBook() {
+      if (!editingBook) return;
+      if (!confirm(`למחוק את הספר "${editingBook.title}" מהגיליון?`)) return;
+
+      els.submitBtn.disabled = true;
+      els.deleteBtn.disabled = true;
+
+      try {
+        const deletedRow = editingBook.row;
         const res = await fetch(API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
+          body: JSON.stringify({ action: 'delete', row: deletedRow, title: editingBook.title })
         });
         const data = await res.json();
         if (!data.ok) throw new Error(data.error);
 
-        allBooks.unshift({ ...payload, row: data.row });
-        form.reset();
-        document.getElementById('addDialog').close();
+        // מחיקה מקומית ועדכון מספרי השורות שמתחת לשורה שנמחקה
+        allBooks = allBooks.filter(b => b.row !== deletedRow);
+        allBooks.forEach(b => { if (b.row > deletedRow) b.row -= 1; });
+
+        els.dialog.close();
         applyFilters();
-        showToast('הספר נוסף בהצלחה');
+        showToast('הספר נמחק מהגיליון');
       } catch (err) {
-        showToast('שגיאה בהוספה: ' + err.message);
+        showToast('שגיאה במחיקה: ' + err.message);
       } finally {
-        submitBtn.disabled = false;
+        els.submitBtn.disabled = false;
+        els.deleteBtn.disabled = false;
       }
-    });
+    }
 
     let debounceTimer;
     els.search.addEventListener('input', () => {
